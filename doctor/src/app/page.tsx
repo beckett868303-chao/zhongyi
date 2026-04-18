@@ -1,9 +1,79 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Camera, Upload, Search, Pill, User, Calendar, Clock } from "lucide-react";
+import { Camera, Upload, Search, Pill, User, Calendar, Clock, ChevronLeft, ChevronRight, Edit } from "lucide-react";
 
-const MOCK_RESULT = {
+interface Medicine {
+  name: string;
+  dosage: string;
+  usage: string;
+}
+
+interface Prescription {
+  id: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  prescription: string;
+  medicines: Medicine[];
+  timestamp: string;
+  imageUrl: string | null;
+}
+
+const MOCK_HISTORY: Prescription[] = [
+  {
+    id: "1",
+    patientName: "张三",
+    gender: "男",
+    age: 45,
+    prescription: "调理方",
+    medicines: [
+      { name: "党参", dosage: "15g", usage: "补中益气" },
+      { name: "黄芪", dosage: "20g", usage: "益气固表" },
+      { name: "当归", dosage: "12g", usage: "补血活血" },
+      { name: "白术", dosage: "10g", usage: "健脾燥湿" },
+      { name: "茯苓", dosage: "15g", usage: "利水渗湿" },
+      { name: "陈皮", dosage: "8g", usage: "理气健脾" },
+      { name: "半夏", dosage: "9g", usage: "燥湿化痰" },
+      { name: "炙甘草", dosage: "6g", usage: "调和诸药" },
+    ],
+    timestamp: "2026-04-15 10:30",
+    imageUrl: null,
+  },
+  {
+    id: "2",
+    patientName: "张三",
+    gender: "男",
+    age: 45,
+    prescription: "清热方",
+    medicines: [
+      { name: "金银花", dosage: "15g", usage: "清热解毒" },
+      { name: "连翘", dosage: "12g", usage: "清热解毒" },
+      { name: "薄荷", dosage: "6g", usage: "疏散风热" },
+      { name: "桔梗", dosage: "10g", usage: "宣肺利咽" },
+    ],
+    timestamp: "2026-04-10 14:20",
+    imageUrl: null,
+  },
+  {
+    id: "3",
+    patientName: "李四",
+    gender: "女",
+    age: 38,
+    prescription: "调经方",
+    medicines: [
+      { name: "当归", dosage: "15g", usage: "补血活血" },
+      { name: "熟地", dosage: "20g", usage: "滋阴补血" },
+      { name: "白芍", dosage: "12g", usage: "养血柔肝" },
+      { name: "川芎", dosage: "8g", usage: "活血行气" },
+    ],
+    timestamp: "2026-04-05 09:15",
+    imageUrl: null,
+  },
+];
+
+const MOCK_RESULT: Prescription = {
+  id: "new",
   patientName: "张三",
   gender: "男",
   age: 45,
@@ -19,14 +89,20 @@ const MOCK_RESULT = {
     { name: "炙甘草", dosage: "6g", usage: "调和诸药" },
   ],
   timestamp: new Date().toLocaleString("zh-CN"),
+  imageUrl: null,
 };
 
-type AppState = "idle" | "uploading" | "recognizing" | "result";
+type AppState = "idle" | "uploading" | "recognizing" | "result" | "history";
 
 export default function Home() {
   const [state, setState] = useState<AppState>("idle");
   const [searchQuery, setSearchQuery] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [editableResult, setEditableResult] = useState<Prescription>({ ...MOCK_RESULT });
+  const [searchResults, setSearchResults] = useState<Prescription[]>([]);
+  const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [historyRecords, setHistoryRecords] = useState<Prescription[]>([...MOCK_HISTORY]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -43,6 +119,7 @@ export default function Home() {
     setTimeout(() => {
       setState("recognizing");
       setTimeout(() => {
+        setEditableResult({ ...MOCK_RESULT, imageUrl: previewUrl, timestamp: new Date().toLocaleString("zh-CN") });
         setState("result");
       }, 2000);
     }, 1000);
@@ -50,24 +127,59 @@ export default function Home() {
 
   const handleSearch = () => {
     if (searchQuery.trim()) {
-      setPreviewUrl(null);
-      setState("uploading");
-      setTimeout(() => {
-        setState("recognizing");
-        setTimeout(() => {
-          setState("result");
-        }, 2000);
-      }, 1000);
+      const results = historyRecords.filter(item => 
+        item.patientName.includes(searchQuery.trim())
+      );
+      setSearchResults(results);
+      setState("history");
     }
+  };
+
+  const handleSelectPrescription = (prescription: Prescription) => {
+    setSelectedPrescription(prescription);
+    setState("result");
+  };
+
+  const handleBackToHistory = () => {
+    setSelectedPrescription(null);
+    setState("history");
   };
 
   const handleReset = () => {
     setState("idle");
     setPreviewUrl(null);
+    setEditableResult({ ...MOCK_RESULT });
+    setSearchResults([]);
+    setSelectedPrescription(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
+
+  const handleEditField = (field: keyof Prescription, value: any) => {
+    setEditableResult(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleSave = () => {
+    setIsSaving(true);
+    // 模拟保存操作
+    setTimeout(() => {
+      const newPrescription: Prescription = {
+        ...editableResult,
+        id: Date.now().toString(),
+        timestamp: new Date().toLocaleString("zh-CN"),
+        imageUrl: previewUrl,
+      };
+      setHistoryRecords(prev => [newPrescription, ...prev]);
+      setIsSaving(false);
+      // 这里可以添加实际的保存逻辑，比如调用API
+      alert('保存成功！');
+    }, 1000);
+  };
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-amber-50">
@@ -206,7 +318,18 @@ export default function Home() {
         {state === "result" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-semibold text-gray-800">识别结果</h2>
+              <div className="flex items-center gap-4">
+                {selectedPrescription && (
+                  <button
+                    onClick={handleBackToHistory}
+                    className="flex items-center gap-1 text-green-600 hover:bg-green-50 rounded-lg px-3 py-2 transition-colors"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    <span>返回历史</span>
+                  </button>
+                )}
+                <h2 className="text-2xl font-semibold text-gray-800">识别结果</h2>
+              </div>
               <button
                 onClick={handleReset}
                 className="px-5 py-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
@@ -217,7 +340,14 @@ export default function Home() {
 
             <div className="bg-white rounded-3xl shadow-xl p-8 border border-green-100">
               <div className="flex flex-col lg:flex-row gap-8">
-                {previewUrl && (
+                {selectedPrescription?.imageUrl && (
+                  <div className="lg:w-1/3">
+                    <div className="rounded-2xl overflow-hidden shadow-lg">
+                      <img src={selectedPrescription.imageUrl} alt="处方照片" className="w-full h-auto" />
+                    </div>
+                  </div>
+                )}
+                {(!selectedPrescription && previewUrl) && (
                   <div className="lg:w-1/3">
                     <div className="rounded-2xl overflow-hidden shadow-lg">
                       <img src={previewUrl} alt="处方照片" className="w-full h-auto" />
@@ -225,43 +355,69 @@ export default function Home() {
                   </div>
                 )}
 
-                <div className={previewUrl ? "lg:w-2/3" : "w-full"}>
+                <div className={(selectedPrescription?.imageUrl || previewUrl) ? "lg:w-2/3" : "w-full"}>
                   <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-2xl p-6 mb-6 border border-green-100">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm">
                           <User className="w-5 h-5 text-green-600" />
                         </div>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-gray-500">病人姓名</p>
-                          <p className="font-semibold text-gray-800">{MOCK_RESULT.patientName}</p>
+                          <input
+                            type="text"
+                            value={selectedPrescription ? selectedPrescription.patientName : editableResult.patientName}
+                            onChange={(e) => handleEditField('patientName', e.target.value)}
+                            disabled={!!selectedPrescription}
+                            className="w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-green-300 focus:border-green-500 outline-none transition-colors"
+                          />
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm">
                           <span className="text-lg">⚧</span>
                         </div>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-gray-500">性别</p>
-                          <p className="font-semibold text-gray-800">{MOCK_RESULT.gender}</p>
+                          <select
+                            value={selectedPrescription ? selectedPrescription.gender : editableResult.gender}
+                            onChange={(e) => handleEditField('gender', e.target.value)}
+                            disabled={!!selectedPrescription}
+                            className="w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-green-300 focus:border-green-500 outline-none transition-colors"
+                          >
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                          </select>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm">
                           <Calendar className="w-5 h-5 text-green-600" />
                         </div>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-gray-500">年龄</p>
-                          <p className="font-semibold text-gray-800">{MOCK_RESULT.age}岁</p>
+                          <input
+                            type="number"
+                            value={selectedPrescription ? selectedPrescription.age : editableResult.age || ''}
+                            onChange={(e) => handleEditField('age', parseInt(e.target.value) || 0)}
+                            disabled={!!selectedPrescription}
+                            className="w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-green-300 focus:border-green-500 outline-none transition-colors"
+                          />
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm">
                           <Clock className="w-5 h-5 text-green-600" />
                         </div>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-gray-500">处方类型</p>
-                          <p className="font-semibold text-gray-800">{MOCK_RESULT.prescription}</p>
+                          <input
+                            type="text"
+                            value={selectedPrescription ? selectedPrescription.prescription : editableResult.prescription}
+                            onChange={(e) => handleEditField('prescription', e.target.value)}
+                            disabled={!!selectedPrescription}
+                            className="w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-green-300 focus:border-green-500 outline-none transition-colors"
+                          />
                         </div>
                       </div>
                     </div>
@@ -273,7 +429,7 @@ export default function Home() {
                       药材清单
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {MOCK_RESULT.medicines.map((medicine, index) => (
+                      {(selectedPrescription ? selectedPrescription.medicines : editableResult.medicines).map((medicine, index) => (
                         <div
                           key={index}
                           className="bg-gray-50 rounded-xl p-4 border border-gray-100 hover:border-green-200 hover:bg-green-50 transition-colors"
@@ -292,11 +448,89 @@ export default function Home() {
                     </div>
                   </div>
 
-                  <div className="mt-6 pt-6 border-t border-gray-100 text-sm text-gray-400 text-right">
-                    识别时间：{MOCK_RESULT.timestamp}
+                  <div className="mt-6 pt-6 border-t border-gray-100">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-gray-400">识别时间：{(selectedPrescription ? selectedPrescription.timestamp : editableResult.timestamp)}</p>
+                      {!selectedPrescription && (
+                        <button
+                          onClick={handleSave}
+                          disabled={isSaving}
+                          className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-medium hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl flex items-center gap-2"
+                        >
+                          {isSaving ? (
+                            <>
+                              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>保存中...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>保存信息</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {state === "history" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-semibold text-gray-800">历史处方记录</h2>
+              <button
+                onClick={handleReset}
+                className="px-5 py-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+              >
+                返回首页
+              </button>
+            </div>
+
+            <div className="bg-white rounded-3xl shadow-xl p-8 border border-green-100">
+              <div className="mb-6">
+                <p className="text-gray-600 mb-2">搜索结果：{searchResults.length} 条记录</p>
+                <p className="text-sm text-gray-500">显示病人 "{searchQuery}" 的历史处方</p>
+              </div>
+
+              <div className="space-y-4">
+                {searchResults.map((prescription) => (
+                  <div
+                    key={prescription.id}
+                    onClick={() => handleSelectPrescription(prescription)}
+                    className="border border-gray-200 rounded-2xl p-6 hover:border-green-400 hover:shadow-md transition-all cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 bg-green-50 rounded-xl flex items-center justify-center">
+                          <Pill className="w-8 h-8 text-green-600" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-4">
+                            <h3 className="font-semibold text-gray-800">{prescription.patientName}</h3>
+                            <span className="text-sm text-gray-500">{prescription.gender}，{prescription.age}岁</span>
+                          </div>
+                          <p className="text-sm text-gray-600 mt-1">{prescription.prescription}</p>
+                          <p className="text-xs text-gray-400 mt-1">{prescription.timestamp}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-green-600 transition-colors" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {searchResults.length === 0 && (
+                <div className="text-center py-12">
+                  <div className="w-20 h-20 bg-gray-100 rounded-full mx-auto mb-4 flex items-center justify-center">
+                    <User className="w-10 h-10 text-gray-400" />
+                  </div>
+                  <p className="text-gray-600">未找到相关记录</p>
+                  <p className="text-sm text-gray-400 mt-2">请尝试其他搜索关键词</p>
+                </div>
+              )}
             </div>
           </div>
         )}
